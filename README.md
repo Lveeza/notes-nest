@@ -15,6 +15,8 @@ A REST API built with NestJS, Prisma, and SQLite. Users register, log in, and ma
 - One error format for all failures, and no internal details in 500 responses
 - Unit tests (Vitest) and end-to-end tests (Supertest) on a separate test database
 - Swagger docs, Docker image, and GitHub Actions CI
+- Tags (up to 10, lowercase, per user)
+- Filter by tags
 
 ## Tech stack
 
@@ -66,8 +68,22 @@ Protected routes need the header `Authorization: Bearer <token>`.
 | `limit`  | 20      | 1 to 100                                                             |
 | `offset` | 0       | 0 or more                                                            |
 | `q`      | none    | Text search, up to 100 characters. `%` and `_` are normal characters |
+| `tag`    | none    | One tag name, up to 30 characters, not case-sensitive                |
 
-Response: `{ "data": [...], "total": 42, "limit": 20, "offset": 0 }`
+Use `q` or `tag`, not both. Sending both returns `400`.
+
+Response:
+
+```json
+{
+  "data": [
+    { "id": "...", "text": "buy milk", "tags": ["home"], "createdAt": "..." }
+  ],
+  "total": 42,
+  "limit": 20,
+  "offset": 0
+}
+```
 
 **Error format** (all errors):
 

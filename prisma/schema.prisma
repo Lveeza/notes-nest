@@ -18,6 +18,7 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
   notes        Note[]
+  tags         Tag[]
 }
 
 model Note {
@@ -26,7 +27,17 @@ model Note {
   createdAt DateTime @default(now())
   ownerId   String
   owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-
+  tags      Tag[]
   @@index([ownerId])
+}
+
+model Tag {
+  id      String @id @default(uuid())
+  name    String
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  notes   Note[]
+
+  @@unique([ownerId, name])
 }
 

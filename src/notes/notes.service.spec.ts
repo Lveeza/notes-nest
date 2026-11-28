@@ -32,6 +32,7 @@ describe('NotesService', () => {
       text: 'hi',
       ownerId: 'owner-1',
       createdAt: new Date(),
+      tags: [],
     };
     note.findFirst.mockResolvedValue(saved);
 

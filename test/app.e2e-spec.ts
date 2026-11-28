@@ -627,4 +627,108 @@ describe('AppController (e2e)', () => {
       await request(server).post('/auth/login').send(bad).expect(429);
     });
   });
+
+  describe('tags', () => {
+    function createNote(auth: Record<string, string>, body: object) {
+      return request(app.getHttpServer()).post('/notes').set(auth).send(body);
+    }
+
+    test('create normalizes tags: lowercase, no duplicates, sorted', async () => {
+      const auth = await authHeader(app, 'alice@example.com');
+
+      const res = await createNote(auth, {
+        text: 'n',
+        tags: ['Work', ' work ', 'idea'],
+      }).expect(201);
+
+      expect(res.body.tags).toEqual(['idea', 'work']);
+    });
+
+    test('update with tags replaces them, and without tags keeps them', async () => {
+      const auth = await authHeader(app, 'alice@example.com');
+      const server = app.getHttpServer();
+      const created = await createNote(auth, {
+        text: 'n',
+        tags: ['a', 'b'],
+      }).expect(201);
+      const id = created.body.id;
+
+      const replaced = await request(server)
+        .patch(`/notes/${id}`)
+        .set(auth)
+        .send({ text: 'n', tags: ['x'] })
+        .expect(200);
+      expect(replaced.body.tags).toEqual(['x']);
+
+      const unchanged = await request(server)
+        .patch(`/notes/${id}`)
+        .set(auth)
+        .send({ text: 'new text' })
+        .expect(200);
+      expect(unchanged.body.tags).toEqual(['x']);
+    });
+
+    test.each([
+      ['11 tags', Array.from({ length: 11 }, (_, i) => `t${i}`)],
+      ['a 31-character tag', ['a'.repeat(31)]],
+      ['a whitespace-only tag', ['   ']],
+    ])('rejects %s with 400', async (_label, tags) => {
+      const auth = await authHeader(app, 'alice@example.com');
+      await createNote(auth, { text: 'n', tags }).expect(400);
+    });
+
+    test('?tag= returns only matching notes and counts only those', async () => {
+      const auth = await authHeader(app, 'alice@example.com');
+      await createNote(auth, { text: 'a', tags: ['work'] }).expect(201);
+      await createNote(auth, { text: 'b', tags: ['work', 'idea'] }).expect(201);
+      await createNote(auth, { text: 'c', tags: ['idea'] }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get('/notes?tag=work')
+        .set(auth)
+        .expect(200);
+
+      expect(res.body.total).toBe(2);
+      expect(res.body.data.map((n: { text: string }) => n.text).sort()).toEqual(
+        ['a', 'b'],
+      );
+    });
+
+    test('?tag= ignores capital letters', async () => {
+      const auth = await authHeader(app, 'alice@example.com');
+      await createNote(auth, { text: 'a', tags: ['work'] }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get('/notes?tag=WORK')
+        .set(auth)
+        .expect(200);
+
+      expect(res.body.total).toBe(1);
+    });
+
+    test("two users can use the same tag name, and do not see each other's notes", async () => {
+      const alice = await authHeader(app, 'alice@example.com');
+      const bob = await authHeader(app, 'bob@example.com');
+      await createNote(alice, { text: 'alice note', tags: ['work'] }).expect(
+        201,
+      );
+      await createNote(bob, { text: 'bob note', tags: ['work'] }).expect(201); // same tag name is allowed
+
+      const res = await request(app.getHttpServer())
+        .get('/notes?tag=work')
+        .set(bob)
+        .expect(200);
+
+      expect(res.body.total).toBe(1);
+      expect(res.body.data[0].text).toBe('bob note');
+    });
+
+    test('rejects q and tag together with 400', async () => {
+      const auth = await authHeader(app, 'alice@example.com');
+      await request(app.getHttpServer())
+        .get('/notes?q=a&tag=b')
+        .set(auth)
+        .expect(400);
+    });
+  });
 });
