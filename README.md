@@ -2,6 +2,8 @@
 
 A REST API built with NestJS, Prisma, and SQLite. Users register, log in, and manage their own private notes.
 
+![CI](https://github.com/Lveeza/notes-nest/actions/workflows/ci.yml/badge.svg)
+
 ## Features
 
 - JWT authentication with argon2 password hashing
